@@ -5,7 +5,10 @@ DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 
 class DataService:
     def __init__(self):
-        self.meta = self.load_json("meta.json")
+        self.load_all()
+
+    def load_all(self):
+        """(Re)load every dataset, discarding in-memory changes."""
         self.meta = self.load_json("meta.json")
         self.students = self.load_json("students.json")
         self.parents = self.load_json("parents.json")

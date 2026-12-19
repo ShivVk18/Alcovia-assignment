@@ -1,7 +1,7 @@
 [project]
 name = "alcovia-takehome"
 version = "0.1.0"
-description = "Add your description here"
+description = "Tool layer for the Alcovia assistant"
 readme = "README.md"
 authors = [
     { name = "Shivansh Saxena", email = "shivanshsaxenagwl6@gmail.com" }
@@ -15,9 +15,6 @@ dependencies = [
     "uvicorn>=0.58.0",
 ]
 
-[project.scripts]
-alcovia-takehome = "alcovia_takehome:main"
-
-[build-system]
-requires = ["uv_build>=0.13.15,<0.14.0"]
-build-backend = "uv_build"
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
