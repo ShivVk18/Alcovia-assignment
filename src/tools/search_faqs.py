@@ -1,7 +1,9 @@
 import math
 import re
 
+from src.services.data_service import DataService
 from src.utils.responses import error_response
+from src.utils.validation import is_non_empty_string
 
 MAX_RESULTS = 5
 
@@ -14,7 +16,8 @@ STOPWORDS = set(
     "from get give gets has have hello hi how i if in into is it know many may me much must my "
     "need next of on or our please should so tell that the their them there they this to us want "
     "was we what when where which while who will with would you your "
-    "son daughter kid child children end fee fees rule rules time timing timings monday tuesday wednesday thursday friday saturday sunday today tomorrow".split()
+    "son daughter kid child children end fee fees rule rules time timing timings "
+    "monday tuesday wednesday thursday friday saturday sunday today tomorrow".split()
 )
 
 # Everyday words mapped to the words the FAQs use
@@ -31,19 +34,23 @@ SYNONYMS = {
 }
 
 
-def stem(word):
+def stem(word: str) -> str:
     for suffix in ("ing", "ed", "es", "s", "e"):
         if word.endswith(suffix) and not word.endswith("ss") and len(word) - len(suffix) >= 3:
             return word[: -len(suffix)]
     return word
 
 
-def tokenize(text):
+def tokenize(text: str) -> set[str]:
     words = re.findall(r"[a-z0-9]+", text.lower())
-    return {stem(SYNONYMS.get(w, w)) for w in words if len(w) > 1 and w not in STOPWORDS and not w.isdigit()}
+    return {
+        stem(SYNONYMS.get(word, word))
+        for word in words
+        if len(word) > 1 and word not in STOPWORDS and not word.isdigit()
+    }
 
 
-def visible_faqs(role, data_service):
+def visible_faqs(role: str, data_service: DataService) -> list[dict]:
     """FAQs this role may see, keeping only the newest version of each question."""
     latest = {}
     for faq in data_service.faqs:
@@ -56,8 +63,8 @@ def visible_faqs(role, data_service):
     return list(latest.values())
 
 
-def search_faqs(query: str, role: str, data_service):
-    if not isinstance(query, str) or not query.strip():
+def search_faqs(query: str, role: str, data_service: DataService) -> dict:
+    if not is_non_empty_string(query):
         return error_response("invalid_request", "query must be a non-empty string.")
 
     faqs = visible_faqs(role, data_service)

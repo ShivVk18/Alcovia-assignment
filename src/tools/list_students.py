@@ -1,13 +1,16 @@
+from src.services.data_service import DataService
 from src.utils.responses import error_response
 
 
-def clean_name(name: str):
+def clean_name(name: str) -> str:
     name = " ".join(name.split())
     # Some names were entered in all lowercase
     return name.title() if name.islower() else name
 
 
-def list_students(student_ids, data_service, name: str = None):
+def list_students(
+    student_ids: list[str], data_service: DataService, name: str | None = None
+) -> dict:
     """student_ids are the ids the caller may access (from AuthorizationService)."""
     if name is not None and not isinstance(name, str):
         return error_response("invalid_request", "name must be a string.")

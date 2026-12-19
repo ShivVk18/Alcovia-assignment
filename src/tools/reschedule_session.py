@@ -1,36 +1,71 @@
 from datetime import datetime, timedelta
 
+from src.services.action_service import ActionService
+from src.services.authorization_service import AuthorizationService
+from src.services.data_service import DataService
 from src.tools.list_sessions import format_session
 from src.utils.datetime_utils import get_now, to_local
 from src.utils.responses import error_response
+from src.utils.validation import is_non_empty_string
 
 # Current programme rules, from FAQ F017 (replaces F002) and F016
 MIN_NOTICE = timedelta(hours=12)
 MAX_PER_MONTH = 3
 
 
-def in_winter_break(day):
+def in_winter_break(day: datetime) -> bool:
     """30 December to 3 January, inclusive."""
     return (day.month == 12 and day.day >= 30) or (day.month == 1 and day.day <= 3)
 
 
-def overlaps(start, duration, other_start, other_duration):
+def overlaps(start: datetime, duration: int, other_start: datetime, other_duration: int) -> bool:
+    """Whether two sessions overlap. Durations are in minutes; back-to-back is allowed."""
     if start <= other_start:
         return other_start - start < timedelta(minutes=duration)
     return start - other_start < timedelta(minutes=other_duration)
 
 
-def reschedule_session(session_id, new_datetime, caller_id, role,
-                       data_service, authorization_service, action_service):
-    if not isinstance(session_id, str) or not session_id.strip():
+def count_moves_this_month(
+    student_id: str, now: datetime, action_service: ActionService
+) -> int:
+    this_month = now.strftime("%Y-%m")
+    return sum(
+        action["student_id"] == student_id and action["timestamp"].startswith(this_month)
+        for action in action_service.read_actions("reschedule_session")
+    )
+
+
+def find_conflict(session: dict, new_start: datetime, data_service: DataService) -> str | None:
+    """Why the student or mentor cannot make new_start, or None if both are free."""
+    for other in data_service.sessions:
+        if other["session_id"] == session["session_id"] or other["status"] != "scheduled":
+            continue
+        other_start = to_local(other["start"], data_service)
+        if not overlaps(new_start, session["duration_min"], other_start, other["duration_min"]):
+            continue
+        if other["student_id"] == session["student_id"]:
+            return "The student already has a session at that time."
+        if other["mentor_id"] == session["mentor_id"]:
+            return "The mentor is not available at that time."
+    return None
+
+
+def reschedule_session(
+    session_id: str,
+    new_datetime: str,
+    caller_id: str,
+    role: str,
+    data_service: DataService,
+    authorization_service: AuthorizationService,
+    action_service: ActionService,
+) -> dict:
+    if not is_non_empty_string(session_id):
         return error_response("invalid_request", "Missing required parameter: session_id")
-    if not isinstance(new_datetime, str) or not new_datetime.strip():
+    if not is_non_empty_string(new_datetime):
         return error_response("invalid_request", "Missing required parameter: new_datetime")
 
     with action_service.lock:
-        session = next(
-            (s for s in data_service.sessions if s["session_id"] == session_id), None
-        )
+        session = data_service.find_session(session_id)
         if session is None:
             return error_response("not_found", f"Session not found: {session_id}")
 
@@ -67,24 +102,12 @@ def reschedule_session(session_id, new_datetime, caller_id, role,
         if in_winter_break(new_start):
             return error_response("invalid_request", "There are no sessions from 30 December to 3 January.")
 
-        this_month = now.strftime("%Y-%m")
-        used = sum(
-            a["student_id"] == student_id and a["timestamp"].startswith(this_month)
-            for a in action_service.read_actions("reschedule_session")
-        )
-        if used >= MAX_PER_MONTH:
+        if count_moves_this_month(student_id, now, action_service) >= MAX_PER_MONTH:
             return error_response("invalid_request", "This student has already rescheduled 3 sessions this month.")
 
-        for other in data_service.sessions:
-            if other["session_id"] == session_id or other["status"] != "scheduled":
-                continue
-            if not overlaps(new_start, session["duration_min"],
-                            to_local(other["start"], data_service), other["duration_min"]):
-                continue
-            if other["student_id"] == student_id:
-                return error_response("invalid_request", "The student already has a session at that time.")
-            if other["mentor_id"] == session["mentor_id"]:
-                return error_response("invalid_request", "The mentor is not available at that time.")
+        conflict = find_conflict(session, new_start, data_service)
+        if conflict:
+            return error_response("invalid_request", conflict)
 
         # Log first: if the write fails, the session is left unchanged
         action_service.log_action(

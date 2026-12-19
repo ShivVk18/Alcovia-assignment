@@ -1,14 +1,23 @@
+from src.services.action_service import ActionService
+from src.services.data_service import DataService
 from src.utils.responses import error_response
+from src.utils.validation import is_non_empty_string
 
 
-def escalate_to_coach(student_id, reason, summary, caller_id, role, data_service, action_service):
+def escalate_to_coach(
+    student_id: str,
+    reason: str,
+    summary: str,
+    caller_id: str,
+    role: str,
+    data_service: DataService,
+    action_service: ActionService,
+) -> dict:
     for field, value in (("reason", reason), ("summary", summary)):
-        if not isinstance(value, str) or not value.strip():
+        if not is_non_empty_string(value):
             return error_response("invalid_request", f"{field} must be a non-empty string.")
 
-    student = next(
-        (s for s in data_service.students if s["student_id"] == student_id), None
-    )
+    student = data_service.find_student(student_id)
     if student is None:
         return error_response("not_found", f"Student not found: {student_id}")
 

@@ -152,3 +152,11 @@ def test_descriptors_are_usable_by_a_model(call):
         assert len(tool["description"]) > 100
         assert set(schema["required"]) <= set(schema["properties"])
         assert all(p.get("description") for p in schema["properties"].values())
+
+
+def test_progress_range_is_inclusive(call):
+    def dates(**args):
+        response = call("get_progress", "P012", "parent", student_id="ST012", **args)
+        return [entry["date"] for entry in response["data"]["entries"]]
+
+    assert dates(**{"from": "2026-12-05", "to": "2026-12-10"}) == ["2026-12-05", "2026-12-10"]

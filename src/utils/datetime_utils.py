@@ -1,12 +1,14 @@
 from datetime import date, datetime
 
+from src.services.data_service import DataService
 
-def get_now(data_service) -> datetime:
+
+def get_now(data_service: DataService) -> datetime:
     """Current time according to data/meta.json (never the system clock)."""
     return datetime.fromisoformat(data_service.meta["now"])
 
 
-def to_local(value: str, data_service) -> datetime:
+def to_local(value: str, data_service: DataService) -> datetime:
     """Parse a stored timestamp (+05:30 or Z) and express it in programme time."""
     return datetime.fromisoformat(value).astimezone(get_now(data_service).tzinfo)
 

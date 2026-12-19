@@ -3,6 +3,8 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
+from src.main import app
+
 
 def read_log(path):
     return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
@@ -120,3 +122,31 @@ def test_moved_session_frees_old_slot_and_blocks_new_one(call):
     assert move(call, "C01", "coach", "S001", "2026-12-28T10:00:00+05:30")["ok"]
     assert not move(call, "C01", "coach", "S002", "2026-12-28T10:30:00+05:30")["ok"]
     assert move(call, "C01", "coach", "S002", "2026-12-22T18:00:00+05:30")["ok"]
+
+
+def test_reschedule_response_hides_the_internal_note(call):
+    app.state.data_service.find_session("S001")["internal_note"] = "private remark"
+    result = move(call, "C01", "coach", "S001", "2026-12-28T10:00:00+05:30")
+    assert result["ok"]
+    assert "internal_note" not in result["data"]["session"]
+    assert "private remark" not in str(result)
+
+
+def test_failed_log_write_leaves_the_session_unchanged(call, monkeypatch):
+    def fail(*args):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(app.state.action_service, "log_action", fail)
+    with pytest.raises(OSError):
+        move(call, "P001", "parent", "S001", "2026-12-28T10:00:00+05:30")
+    assert app.state.data_service.find_session("S001")["start"] == "2026-12-22T18:00:00+05:30"
+
+
+def test_ids_restart_after_reset(call):
+    def feedback_id():
+        result = call("log_feedback", "ST001", "teen", student_id="ST001", text="x")
+        return result["data"]["feedback"]["feedback_id"]
+
+    assert [feedback_id(), feedback_id()] == ["FB-0001", "FB-0002"]
+    call.client.post("/reset")
+    assert feedback_id() == "FB-0001"

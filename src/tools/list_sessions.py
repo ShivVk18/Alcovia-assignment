@@ -1,8 +1,9 @@
+from src.services.data_service import DataService
 from src.utils.datetime_utils import get_now, to_local
 from src.utils.responses import error_response
 
 
-def format_session(session, data_service):
+def format_session(session: dict, data_service: DataService) -> dict:
     """Public view of a session. internal_note is deliberately never included."""
     return {
         "session_id": session["session_id"],
@@ -16,7 +17,9 @@ def format_session(session, data_service):
     }
 
 
-def list_sessions(student_id: str, data_service, status: str = None):
+def list_sessions(
+    student_id: str, data_service: DataService, status: str | None = None
+) -> dict:
     if status not in (None, "upcoming", "past"):
         return error_response("invalid_request", "status must be 'upcoming' or 'past'.")
 

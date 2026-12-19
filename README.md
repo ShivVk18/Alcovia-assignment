@@ -44,7 +44,7 @@ uv run pytest
 | `POST /reset` | Restore the original data and clear the action log |
 
 ## Design
-`src/api/routes.py` checks the caller, then student access, then calls one function in `src/tools/`. Access rules live only in `AuthorizationService`; the action log only in `ActionService`. Changes are held in memory, so a restart restores the dataset; `/reset` does that and clears the log.
+`src/api/routes.py` checks the caller, then student access, then calls one function in `src/tools/`. The descriptions and schemas served by `GET /tools` are in `src/tools/definitions.py`. Access rules live only in `AuthorizationService`; the action log only in `ActionService`. Changes are held in memory, so a restart restores the dataset; `/reset` does that and clears the log.
 
 ## What I found in the data
 | Finding | Handling |

@@ -1,15 +1,11 @@
+from src.services.data_service import DataService
 from src.utils.responses import error_response
 
 
-def get_roadmap(student_id: str, data_service):
-    roadmap = next(
-        (r for r in data_service.roadmaps if r["student_id"] == student_id), None
-    )
-
+def get_roadmap(student_id: str, data_service: DataService) -> dict:
+    roadmap = data_service.find_roadmap(student_id)
     if roadmap is None:
-        return error_response(
-            "not_found", f"No roadmap found for student_id: {student_id}"
-        )
+        return error_response("not_found", f"No roadmap found for student_id: {student_id}")
 
     return {
         "student_id": roadmap["student_id"],
