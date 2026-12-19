@@ -3,7 +3,7 @@
 A FastAPI service exposing eight tools for an AI assistant, over the JSON files in `data/`.
 
 ## Demo video
-**TODO: add video link**
+[**TODO: add video link**](https://www.loom.com/share/d2e66e5bf4a14bcc83eaeedc770aa49f)
 
 ## Install and run
 You need [Git](https://git-scm.com/) and [uv](https://docs.astral.sh/uv/getting-started/installation/). uv installs Python 3.12 if you don't have it.
